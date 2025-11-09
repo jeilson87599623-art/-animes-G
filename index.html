@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Leitor (Protótipo) — Manga & Anime</title>
+  <style>
+    /* Reset simples */
+    *{box-sizing:border-box;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial}
+    body{margin:0;background:#0f1724;color:#e6eef8}
+    header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;background:linear-gradient(90deg,#071028,#0b2236);border-bottom:1px solid rgba(255,255,255,0.04)}
+    .logo{font-weight:700;letter-spacing:0.4px}
+    nav button{margin-left:8px;padding:8px 12px;border-radius:8px;border:0;background:transparent;color:inherit;cursor:pointer}
+    .container{padding:18px;max-width:1100px;margin:0 auto}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(0,0,0,0.15));padding:10px;border-radius:10px;position:relative;overflow:hidden}
+    .card img{width:100%;height:240px;object-fit:cover;border-radius:6px}
+    .card h4{margin:8px 0 4px;font-size:15px}
+    .meta{font-size:13px;color:#9fb2d4}
+    .star{position:absolute;right:10px;top:10px;background:rgba(0,0,0,0.35);backdrop-filter: blur(4px);padding:6px;border-radius:50%;cursor:pointer}
+    .star.active{background:gold;color:#111}
+    .tabs{display:flex;gap:10px;margin-bottom:12px}
+
+    /* Modal / player */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.7);z-index:60}
+    .modal.open{display:flex}
+    .panel{background:#07102a;padding:18px;border-radius:10px;max-width:980px;width:96%;max-height:90vh;overflow:auto}
+    .chap-list{display:flex;flex-direction:column;gap:8px}
+    .chap-list button{padding:8px;border-radius:6px;border:0;background:#09213d;color:inherit;text-align:left}
+
+    /* reader */
+    .reader{display:flex;flex-direction:column;gap:10px}
+    .reader img{max-width:100%;height:auto;border-radius:6px}
+    .controls{display:flex;gap:8px;align-items:center}
+    .btn{padding:8px 12px;border-radius:8px;border:0;cursor:pointer;background:#0b63a6}
+
+    /* Admin */
+    .admin-panel{display:none;background:#071028;padding:12px;border-radius:8px;margin-bottom:14px}
+    .admin-panel.open{display:block}
+    label{display:block;font-size:13px;margin-top:8px}
+    input[type=text], input[type=password], textarea, select{width:100%;padding:8px;border-radius:6px;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.02);color:inherit}
+    textarea{min-height:80px}
+    .small{font-size:12px;color:#9fb2d4}
+
+    /* Botão de Admin Fixo */
+    .admin-fab {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #ff6b35, #f7931e);
+      border: none;
+      color: white;
+      font-size: 24px;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(255, 107, 53, 0.4);
+      z-index: 100;
+      transition: all 0.3s ease;
+    }
+    
+    .admin-fab:hover {
+      transform: scale(1.1);
+      box-shadow: 0 6px 20px rgba(255, 107, 53, 0.6);
+    }
+    
+    .admin-fab.admin-active {
+      background: linear-gradient(135deg, #4CAF50, #45a049);
+    }
+
+    /* Painel de Edição de Capítulos */
+    .chapter-editor {
+      margin-top: 15px;
+      border: 1px solid rgba(255,255,255,0.1);
+      padding: 15px;
+      border-radius: 8px;
+    }
+    
+    .chapter-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px;
+      margin: 5px 0;
+      background: rgba(255,255,255,0.05);
+      border-radius: 6px;
+    }
+    
+    .chapter-actions {
+      display: flex;
+      gap: 5px;
+    }
+    
+    .chapter-actions button {
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+
+    /* Estilo para vídeos */
+    .video-container {
+      position: relative;
+      width: 100%;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    
+    .video-container iframe,
+    .video-container video {
+      width: 100%;
+      height: 450px;
+      border-radius: 8px;
+    }
+
+    footer{padding:18px;text-align:center;color:#9fb2d4}
+    /* responsive tweak */
+    @media (max-width:520px){ 
+      .card img{height:160px}
+      .video-container iframe,
+      .video-container video {
+        height: 300px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">Leitor — Protótipo</div>
+    <nav>
+      <button id="homeBtn">Início</button>
+      <button id="favBtn">Favoritos</button>
+    </nav>
+  </header>
+
+  <!-- Botão Flutuante de Admin -->
+  <button class="admin-fab" id="adminFab">⚙️</button>
+
+  <main class="container">
+    <div id="adminPanel" class="admin-panel">
+      <h3>Painel de Administração</h3>
+      <div id="adminArea" style="display:none">
+        <div class="small">Usuário admin: <b>Jeilson.Jesus</b> | Senha: <b>Jeilson.152</b></div>
+        <hr>
+        
+        <!-- Editor de Séries Existentes -->
+        <div class="chapter-editor">
+          <h4>Gerenciar Séries e Capítulos</h4>
+          <div id="seriesList"></div>
+        </div>
+
+        <hr>
+        
+        <!-- Adicionar Nova Série -->
+        <h4>Adicionar Nova Série</h4>
+        <form id="addSeriesForm">
+          <label>Título</label>
+          <input type="text" id="title" required>
+
+          <label>Tipo</label>
+          <select id="type">
+            <option value="manga">Manga (páginas como imagens)</option>
+            <option value="anime">Anime (vídeos via link)</option>
+          </select>
+
+          <label>Capa (URL)</label>
+          <input type="text" id="cover" placeholder="https://...">
+
+          <label>Descrição (opcional)</label>
+          <textarea id="description"></textarea>
+
+          <div style="margin-top:10px;display:flex;gap:8px">
+            <button class="btn" type="button" id="createSeries">Criar série</button>
+            <button class="btn" type="button" id="logoutAdmin">Sair Admin</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="adminLogin">
+        <label>Usuário</label>
+        <input type="text" id="adminUser">
+        <label>Senha</label>
+        <input type="password" id="adminPass">
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <button class="btn" id="doLogin">Entrar</button>
+        </div>
+      </div>
+    </div>
+
+    <section id="home">
+      <div class="tabs">
+        <input id="filterInput" type="text" placeholder="Buscar título..." style="padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.02);color:inherit">
+      </div>
+      <div class="grid" id="grid"></div>
+    </section>
+
+    <section id="favorites" style="display:none">
+      <h3>Favoritos</h3>
+      <div class="grid" id="favGrid"></div>
+    </section>
+  </main>
+
+  <!-- Modal para Adicionar/Editar Capítulos -->
+  <div id="chapterModal" class="modal">
+    <div class="panel">
+      <h3 id="chapterModalTitle">Adicionar Capítulo</h3>
+      
+      <label>Título do Capítulo</label>
+      <input type="text" id="editChapterTitle" placeholder="Capítulo 1">
+      
+      <label>Conteúdo</label>
+      <textarea id="editChapterContent" placeholder="Para mangá: URLs separadas por vírgula&#10;Para anime: URL do vídeo"></textarea>
+      <div class="small" id="contentHelp"></div>
+      
+      <div style="margin-top:15px;display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn" id="saveChapterBtn">Salvar</button>
+        <button class="btn" id="cancelChapterBtn">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="detailsModal" class="modal">
+    <div class="panel">
+      <button id="closeDetails" style="float:right" class="btn">Fechar</button>
+      <h3 id="detailsTitle"></h3>
+      <div id="detailsDesc" class="small"></div>
+      <hr>
+      <div class="chap-list" id="chapList"></div>
+    </div>
+  </div>
+
+  <div id="readerModal" class="modal">
+    <div class="panel reader">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 id="readerTitle"></h3>
+        <div>
+          <button id="saveProgressBtn" class="btn">Salvar progresso</button>
+          <button id="closeReader" class="btn">Fechar</button>
+        </div>
+      </div>
+      <div id="readerContent"></div>
+      <div class="controls">
+        <button id="prevBtn" class="btn">Anterior</button>
+        <button id="nextBtn" class="btn">Próximo</button>
+        <div id="pageIndicator" style="margin-left:8px" class="small"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>Protótipo local — dados salvos no navegador (localStorage).</footer>
+
+  <script>
+    const ADMIN_USER = 'Jeilson.Jesus';
+    const ADMIN_PASS = 'Jeilson.152';
+
+    // util
+    function uid(prefix='id'){return prefix+Math.random().toString(36).slice(2,9)}
+
+    function loadLibrary(){return JSON.parse(localStorage.getItem('library')||'[]')}
+    function saveLibrary(lib){localStorage.setItem('library',JSON.stringify(lib))}
+    function loadFav(){return JSON.parse(localStorage.getItem('favorites')||'{}')}
+    function saveFav(f){localStorage.setItem('favorites',JSON.stringify(f))}
+    function loadProgress(){return JSON.parse(localStorage.getItem('progress')||'{}')}
+    function saveProgress(p){localStorage.setItem('progress',JSON.stringify(p))}
+
+    // sample seed to help start
+    if(!localStorage.getItem('library')){
+      const seed = [{
+        id:uid('s'),title:'Exemplo: One Prototype',type:'manga',cover:'https://via.placeholder.com/300x400/333/fff?text=Capa+Exemplo',description:'Série de exemplo com 2 capítulos',chapters:[
+          {id:uid('c'),title:'Capítulo 1',content:['https://via.placeholder.com/600x800/444/fff?text=P%C3%A1gina+1','https://via.placeholder.com/600x800/555/fff?text=P%C3%A1gina+2']},
+          {id:uid('c'),title:'Capítulo 2',content:['https://via.placeholder.com/600x800/666/fff?text=P%C3%A1gina+1']}
+        ],createdAt:Date.now()
+      }]
+      saveLibrary(seed)
+    }
+
+    // state
+    let library = loadLibrary()
+    let favorites = loadFav()
+    let progress = loadProgress()
+    let currentEditingSeries = null
+    let currentEditingChapter = null
+    let currentVideoElement = null // Para controlar o vídeo atual
+
+    // UI refs
+    const grid = document.getElementById('grid')
+    const favGrid = document.getElementById('favGrid')
+    const detailsModal = document.getElementById('detailsModal')
+    const chapList = document.getElementById('chapList')
+    const detailsTitle = document.getElementById('detailsTitle')
+    const detailsDesc = document.getElementById('detailsDesc')
+    const readerModal = document.getElementById('readerModal')
+    const readerContent = document.getElementById('readerContent')
+    const readerTitle = document.getElementById('readerTitle')
+    const pageIndicator = document.getElementById('pageIndicator')
+    const adminFab = document.getElementById('adminFab')
+    const chapterModal = document.getElementById('chapterModal')
+    const chapterModalTitle = document.getElementById('chapterModalTitle')
+    const editChapterTitle = document.getElementById('editChapterTitle')
+    const editChapterContent = document.getElementById('editChapterContent')
+    const contentHelp = document.getElementById('contentHelp')
+
+    let currentOpen = null
+
+    // Função para parar todos os vídeos
+    function stopAllVideos() {
+      // Parar vídeos HTML5
+      const videos = document.querySelectorAll('video');
+      videos.forEach(video => {
+        video.pause();
+        video.currentTime = 0;
+      });
+      
+      // Parar iframes (YouTube, Vimeo, etc.)
+      const iframes = document.querySelectorAll('iframe');
+      iframes.forEach(iframe => {
+        const src = iframe.src;
+        iframe.src = ''; // Remove o src para parar o vídeo
+        setTimeout(() => {
+          iframe.src = src; // Restaura o src para poder reproduzir novamente
+        }, 100);
+      });
+      
+      currentVideoElement = null;
+    }
+
+    function render(){
+      library = loadLibrary()
+      favorites = loadFav()
+      progress = loadProgress()
+
+      // main grid
+      grid.innerHTML = ''
+      library.forEach(s=>{
+        const card = document.createElement('div');card.className='card'
+        const img = document.createElement('img');img.src=s.cover||'';img.alt=s.title
+        const h4 = document.createElement('h4');h4.textContent=s.title
+        const meta = document.createElement('div');meta.className='meta';meta.textContent=s.type+' • '+(s.chapters.length||0)+ ' cap.'
+
+        const star = document.createElement('div');star.className='star';star.innerHTML='★';
+        if(favorites[s.id]) star.classList.add('active')
+        star.onclick = (e)=>{e.stopPropagation(); toggleFav(s.id,star)}
+
+        card.appendChild(img);card.appendChild(star);card.appendChild(h4);card.appendChild(meta)
+        card.onclick = ()=>openDetails(s.id)
+        grid.appendChild(card)
+      })
+
+      // favorites
+      favGrid.innerHTML=''
+      library.filter(s=>favorites[s.id]).forEach(s=>{
+        const card = document.createElement('div');card.className='card'
+        const img = document.createElement('img');img.src=s.cover||'';img.alt=s.title
+        const h4 = document.createElement('h4');h4.textContent=s.title
+        card.appendChild(img);card.appendChild(h4)
+        card.onclick = ()=>openDetails(s.id)
+        favGrid.appendChild(card)
+      })
+
+      renderAdminSeriesList()
+    }
+
+    function toggleFav(id,el){
+      favorites = loadFav()
+      if(favorites[id]) delete favorites[id]
+      else favorites[id]=true
+      saveFav(favorites)
+      render()
+    }
+
+    function openDetails(id){
+      const s = library.find(x=>x.id===id)
+      if(!s) return
+      detailsTitle.textContent = s.title
+      detailsDesc.textContent = s.description||''
+      chapList.innerHTML=''
+      s.chapters.forEach((ch,i)=>{
+        const btn = document.createElement('button');btn.textContent = (i+1)+'. '+ch.title
+        btn.onclick = ()=>openChapter(s.id,i)
+        chapList.appendChild(btn)
+      })
+      detailsModal.classList.add('open')
+    }
+
+    document.getElementById('closeDetails').onclick = ()=>{
+      detailsModal.classList.remove('open')
+    }
+
+    // Reader logic
+    function openChapter(seriesId, chapIndex){
+      const s = library.find(x=>x.id===seriesId)
+      const ch = s.chapters[chapIndex]
+      currentOpen = {seriesId, chapIndex, pageIndex:0}
+      readerTitle.textContent = s.title + ' — ' + ch.title
+      renderChapterContent(s,ch,currentOpen.pageIndex)
+      readerModal.classList.add('open')
+      detailsModal.classList.remove('open')
+      const key = seriesId+'|'+ch.id
+      const p = progress[key]
+      if(p && typeof p.pos==='number'){
+        currentOpen.pageIndex = p.pos
+        renderChapterContent(s,ch,currentOpen.pageIndex)
+      }
+    }
+
+    function renderChapterContent(s,ch,pageIndex){
+      readerContent.innerHTML=''
+      
+      if(s.type==='manga'){
+        const pages = Array.isArray(ch.content)?ch.content:[]
+        const img = document.createElement('img');
+        img.src = pages[pageIndex]||'';
+        readerContent.appendChild(img)
+        pageIndicator.textContent = `Página ${pageIndex+1} / ${pages.length}`
+      } else {
+        const url = ch.content || ''
+        
+        // Criar container para o vídeo
+        const videoContainer = document.createElement('div')
+        videoContainer.className = 'video-container'
+        
+        if(url.includes('youtube.com')||url.includes('youtu.be')||url.includes('vimeo.com')){
+          const iframe = document.createElement('iframe')
+          iframe.width = '100%'
+          iframe.height = '450'
+          iframe.src = convertToEmbed(url)
+          iframe.allow = 'autoplay; fullscreen'
+          iframe.frameBorder = 0
+          iframe.allowFullscreen = true
+          videoContainer.appendChild(iframe)
+          pageIndicator.textContent = 'Vídeo'
+        } else {
+          const video = document.createElement('video')
+          video.controls = true
+          video.src = url
+          video.style.maxWidth = '100%'
+          videoContainer.appendChild(video)
+          pageIndicator.textContent = 'Vídeo direto'
+          currentVideoElement = video // Guardar referência ao vídeo
+        }
+        
+        readerContent.appendChild(videoContainer)
+      }
+    }
+
+    function convertToEmbed(url){
+      if(url.includes('watch?v=')) {
+        return url.replace('watch?v=', 'embed/') + '?enablejsapi=1'
+      }
+      if(url.includes('youtu.be/')) {
+        return url.replace('youtu.be/', 'www.youtube.com/embed/') + '?enablejsapi=1'
+      }
+      if(url.includes('vimeo.com/')) {
+        return url.replace('vimeo.com/', 'player.vimeo.com/video/')
+      }
+      return url
+    }
+
+    // Fechar leitor - para vídeos
+    document.getElementById('closeReader').onclick = ()=>{
+      stopAllVideos()
+      readerModal.classList.remove('open')
+    }
+
+    // Também parar vídeos quando modal é fechado clicando fora
+    readerModal.addEventListener('click', (e) => {
+      if (e.target === readerModal) {
+        stopAllVideos()
+        readerModal.classList.remove('open')
+      }
+    })
+
+    document.getElementById('nextBtn').onclick = ()=>{
+      const s = library.find(x=>x.id===currentOpen.seriesId)
+      const ch = s.chapters[currentOpen.chapIndex]
+      if(s.type==='manga'){
+        const pages = Array.isArray(ch.content)?ch.content:[]
+        if(currentOpen.pageIndex < pages.length-1){ 
+          currentOpen.pageIndex++; 
+          renderChapterContent(s,ch,currentOpen.pageIndex) 
+        }
+      } else {
+        if(currentOpen.chapIndex < s.chapters.length-1){ 
+          stopAllVideos() // Parar vídeo atual antes de mudar
+          openChapter(currentOpen.seriesId, currentOpen.chapIndex+1) 
+        }
+      }
+    }
+
+    document.getElementById('prevBtn').onclick = ()=>{
+      const s = library.find(x=>x.id===currentOpen.seriesId)
+      const ch = s.chapters[currentOpen.chapIndex]
+      if(s.type==='manga'){
+        if(currentOpen.pageIndex>0){ 
+          currentOpen.pageIndex--; 
+          renderChapterContent(s,ch,currentOpen.pageIndex) 
+        }
+      } else {
+        if(currentOpen.chapIndex>0) {
+          stopAllVideos() // Parar vídeo atual antes de mudar
+          openChapter(currentOpen.seriesId, currentOpen.chapIndex-1)
+        }
+      }
+    }
+
+    document.getElementById('saveProgressBtn').onclick = ()=>{
+      if(!currentOpen) return
+      const s = library.find(x=>x.id===currentOpen.seriesId)
+      const ch = s.chapters[currentOpen.chapIndex]
+      const key = currentOpen.seriesId+'|'+ch.id
+      progress = loadProgress()
+      progress[key] = {pos:currentOpen.pageIndex}
+      saveProgress(progress)
+      alert('Progresso salvo!')
+    }
+
+    // Search
+    document.getElementById('filterInput').addEventListener('input', (e)=>{
+      const q = e.target.value.toLowerCase().trim()
+      const cards = Array.from(document.querySelectorAll('#grid .card'))
+      grid.innerHTML=''
+      library.filter(s=>s.title.toLowerCase().includes(q)).forEach(s=>{
+        const card = document.createElement('div');card.className='card'
+        const img = document.createElement('img');img.src=s.cover||'';img.alt=s.title
+        const h4 = document.createElement('h4');h4.textContent=s.title
+        const meta = document.createElement('div');meta.className='meta';meta.textContent=s.type+' • '+(s.chapters.length||0)+ ' cap.'
+        const star = document.createElement('div');star.className='star';star.innerHTML='★';
+        if(favorites[s.id]) star.classList.add('active')
+        star.onclick = (e)=>{e.stopPropagation(); toggleFav(s.id,star)}
+        card.appendChild(img);card.appendChild(star);card.appendChild(h4);card.appendChild(meta)
+        card.onclick = ()=>openDetails(s.id)
+        grid.appendChild(card)
+      })
+    })
+
+    // Tabs
+    document.getElementById('homeBtn').onclick = ()=>{document.getElementById('home').style.display='block';document.getElementById('favorites').style.display='none'}
+    document.getElementById('favBtn').onclick = ()=>{document.getElementById('home').style.display='none';document.getElementById('favorites').style.display='block'}
+
+    // Admin - Botão Flutuante
+    adminFab.onclick = ()=>{
+      const panel = document.getElementById('adminPanel')
+      panel.style.display = panel.style.display==='block' ? 'none' : 'block'
+      adminFab.classList.toggle('admin-active', panel.style.display==='block')
+    }
+
+    document.getElementById('doLogin').onclick = ()=>{
+      const u = document.getElementById('adminUser').value
+      const p = document.getElementById('adminPass').value
+      if(u===ADMIN_USER && p===ADMIN_PASS){
+        document.getElementById('adminLogin').style.display='none'
+        document.getElementById('adminArea').style.display='block'
+        renderAdminSeriesList()
+      } else { alert('Credenciais inválidas') }
+    }
+
+    document.getElementById('logoutAdmin').onclick = ()=>{
+      document.getElementById('adminLogin').style.display='block'
+      document.getElementById('adminArea').style.display='none'
+      document.getElementById('adminPanel').style.display='none'
+      adminFab.classList.remove('admin-active')
+    }
+
+    document.getElementById('createSeries').onclick = ()=>{
+      const title = document.getElementById('title').value.trim()
+      const type = document.getElementById('type').value
+      const cover = document.getElementById('cover').value.trim()
+      const description = document.getElementById('description').value.trim()
+      if(!title){ alert('Coloque um título!'); return }
+      
+      const s = {id:uid('s'),title,type,cover,description,chapters:[],createdAt:Date.now()}
+      library.push(s)
+      saveLibrary(library)
+      document.getElementById('addSeriesForm').reset()
+      alert('Série criada! Agora você pode adicionar capítulos.')
+      renderAdminSeriesList()
+      render()
+    }
+
+    function renderAdminSeriesList(){
+      const el = document.getElementById('seriesList')
+      if(!el) return
+      el.innerHTML=''
+      
+      if(library.length === 0){
+        el.innerHTML = '<p class="small">Nenhuma série cadastrada ainda.</p>'
+        return
+      }
+      
+      library.forEach(s=>{
+        const seriesDiv = document.createElement('div')
+        seriesDiv.style.border = '1px solid rgba(255,255,255,0.1)'
+        seriesDiv.style.padding = '15px'
+        seriesDiv.style.marginBottom = '15px'
+        seriesDiv.style.borderRadius = '8px'
+        
+        seriesDiv.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
+            <div>
+              <b>${s.title}</b> — ${s.type} 
+              <div class="small">${s.chapters.length} capítulos • Criado em ${new Date(s.createdAt).toLocaleDateString()}</div>
+            </div>
+            <div style="display:flex;gap:5px">
+              <button class="btn add-chapter-btn" data-series="${s.id}">+ Cap</button>
+              <button class="btn edit-series-btn" data-series="${s.id}">Editar</button>
+              <button class="btn delete-series-btn" data-series="${s.id}" style="background:#dc3545">Excluir</button>
+            </div>
+          </div>
+        `
+        
+        // Lista de capítulos
+        const chaptersDiv = document.createElement('div')
+        if(s.chapters.length > 0){
+          s.chapters.forEach((chapter, index) => {
+            const chapterItem = document.createElement('div')
+            chapterItem.className = 'chapter-item'
+            chapterItem.innerHTML = `
+              <span>${index + 1}. ${chapter.title}</span>
+              <div class="chapter-actions">
+                <button class="btn edit-chapter-btn" data-series="${s.id}" data-chapter="${chapter.id}">Editar</button>
+                <button class="btn delete-chapter-btn" data-series="${s.id}" data-chapter="${chapter.id}" style="background:#dc3545">Excluir</button>
+              </div>
+            `
+            chaptersDiv.appendChild(chapterItem)
+          })
+        } else {
+          chaptersDiv.innerHTML = '<div class="small" style="text-align:center;padding:10px">Nenhum capítulo adicionado ainda</div>'
+        }
+        
+        seriesDiv.appendChild(chaptersDiv)
+        el.appendChild(seriesDiv)
+      })
+      
+      // Event listeners para os botões
+      document.querySelectorAll('.add-chapter-btn').forEach(btn => {
+        btn.onclick = (e) => {
+          const seriesId = e.target.getAttribute('data-series')
+          openAddChapterModal(seriesId)
+        }
+      })
+      
+      document.querySelectorAll('.edit-series-btn').forEach(btn => {
+        btn.onclick = (e) => {
+          const seriesId = e.target.getAttribute('data-series')
+          editSeries(seriesId)
+        }
+      })
+      
+      document.querySelectorAll('.delete-series-btn').forEach(btn => {
+        btn.onclick = (e) => {
+          const seriesId = e.target.getAttribute('data-series')
+          deleteSeries(seriesId)
+        }
+      })
+      
+      document.querySelectorAll('.edit-chapter-btn').forEach(btn => {
+        btn.onclick = (e) => {
+          const seriesId = e.target.getAttribute('data-series')
+          const chapterId = e.target.getAttribute('data-chapter')
+          editChapter(seriesId, chapterId)
+        }
+      })
+      
+      document.querySelectorAll('.delete-chapter-btn').forEach(btn => {
+        btn.onclick = (e) => {
+          const seriesId = e.target.getAttribute('data-series')
+          const chapterId = e.target.getAttribute('data-chapter')
+          deleteChapter(seriesId, chapterId)
+        }
+      })
+    }
+
+    function openAddChapterModal(seriesId){
+      currentEditingSeries = seriesId
+      currentEditingChapter = null
+      chapterModalTitle.textContent = 'Adicionar Novo Capítulo'
+      editChapterTitle.value = ''
+      editChapterContent.value = ''
+      
+      const series = library.find(s => s.id === seriesId)
+      if(series.type === 'manga'){
+        contentHelp.textContent = 'Para mangá: cole URLs das imagens separadas por vírgula'
+        editChapterContent.placeholder = 'https://exemplo.com/pagina1.jpg, https://exemplo.com/pagina2.jpg, ...'
+      } else {
+        contentHelp.textContent = 'Para anime: cole a URL do vídeo (YouTube, Vimeo ou link direto)'
+        editChapterContent.placeholder = 'https://www.youtube.com/watch?v=... ou https://exemplo.com/video.mp4'
+      }
+      
+      chapterModal.classList.add('open')
+    }
+
+    function editChapter(seriesId, chapterId){
+      currentEditingSeries = seriesId
+      currentEditingChapter = chapterId
+      chapterModalTitle.textContent = 'Editar Capítulo'
+      
+      const series = library.find(s => s.id === seriesId)
+      const chapter = series.chapters.find(c => c.id === chapterId)
+      
+      editChapterTitle.value = chapter.title
+      
+      if(series.type === 'manga'){
+        editChapterContent.value = Array.isArray(chapter.content) ? chapter.content.join(', ') : chapter.content
+        contentHelp.textContent = 'Para mangá: URLs das imagens separadas por vírgula'
+      } else {
+        editChapterContent.value = chapter.content
+        contentHelp.textContent = 'Para anime: URL do vídeo'
+      }
+      
+      chapterModal.classList.add('open')
+    }
+
+    document.getElementById('saveChapterBtn').onclick = () => {
+      const title = editChapterTitle.value.trim()
+      const content = editChapterContent.value.trim()
+      
+      if(!title || !content){
+        alert('Preencha todos os campos!')
+        return
+      }
+      
+      const series = library.find(s => s.id === currentEditingSeries)
+      let processedContent = content
+      
+      if(series.type === 'manga'){
+        // Para mangá, dividir por vírgula e limpar espaços
+        processedContent = content.split(',').map(url => url.trim()).filter(url => url)
+      }
+      
+      if(currentEditingChapter){
+        // Editando capítulo existente
+        const chapterIndex = series.chapters.findIndex(c => c.id === currentEditingChapter)
+        if(chapterIndex !== -1){
+          series.chapters[chapterIndex].title = title
+          series.chapters[chapterIndex].content = processedContent
+        }
+      } else {
+        // Adicionando novo capítulo
+        series.chapters.push({
+          id: uid('c'),
+          title: title,
+          content: processedContent
+        })
+      }
+      
+      saveLibrary(library)
+      chapterModal.classList.remove('open')
+      renderAdminSeriesList()
+      render()
+      alert('Capítulo salvo com sucesso!')
+    }
+
+    document.getElementById('cancelChapterBtn').onclick = () => {
+      chapterModal.classList.remove('open')
+    }
+
+    function editSeries(seriesId){
+      const series = library.find(s => s.id === seriesId)
+      const newTitle = prompt('Novo título da série:', series.title)
+      if(newTitle !== null && newTitle.trim() !== ''){
+        series.title = newTitle.trim()
+      }
+      
+      const newCover = prompt('Nova URL da capa:', series.cover || '')
+      if(newCover !== null){
+        series.cover = newCover
+      }
+      
+      const newDesc = prompt('Nova descrição:', series.description || '')
+      if(newDesc !== null){
+        series.description = newDesc
+      }
+      
+      saveLibrary(library)
+      renderAdminSeriesList()
+      render()
+    }
+
+    function deleteSeries(seriesId){
+      if(confirm('Tem certeza que deseja excluir esta série? Esta ação não pode ser desfeita.')){
+        library = library.filter(s => s.id !== seriesId)
+        saveLibrary(library)
+        renderAdminSeriesList()
+        render()
+        alert('Série excluída com sucesso!')
+      }
+    }
+
+    function deleteChapter(seriesId, chapterId){
+      if(confirm('Tem certeza que deseja excluir este capítulo?')){
+        const series = library.find(s => s.id === seriesId)
+        series.chapters = series.chapters.filter(c => c.id !== chapterId)
+        saveLibrary(library)
+        renderAdminSeriesList()
+        render()
+        alert('Capítulo excluído com sucesso!')
+      }
+    }
+
+    // initial render
+    render()
+  </script>
+</body>
+</html>
